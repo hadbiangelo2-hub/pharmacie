@@ -13,6 +13,7 @@ import SalarySettlement from "./salary-settlement"
 import EmployeesManagement from "./employees-management"
 import { initializeEmployees } from "@/app/actions/initialize-employees"
 import { RefreshProvider } from "@/lib/refresh-context"
+import EarningsReport from "./earnings-report"
 
 interface Profile {
   first_name: string
@@ -63,12 +64,13 @@ export default function DashboardClient({ user }: { user: User }) {
 
         <main className="container px-4 py-8">
           <Tabs defaultValue="entries" className="w-full">
-            <TabsList className="grid w-full grid-cols-6">
+            <TabsList className="grid w-full grid-cols-7">
               <TabsTrigger value="entries">Nouvelle Entrée</TabsTrigger>
               <TabsTrigger value="summary">Résumé Quotidien</TabsTrigger>
               <TabsTrigger value="advances">Avances</TabsTrigger>
               <TabsTrigger value="employees">Employés</TabsTrigger>
               <TabsTrigger value="salary">Salaires</TabsTrigger>
+              <TabsTrigger value="earnings">Revenus</TabsTrigger>
               <TabsTrigger value="profile">Profil</TabsTrigger>
             </TabsList>
 
@@ -90,6 +92,10 @@ export default function DashboardClient({ user }: { user: User }) {
 
             <TabsContent value="salary" className="space-y-4">
               <SalarySettlement userId={user.id} />
+            </TabsContent>
+
+            <TabsContent value="earnings" className="space-y-4">
+              <EarningsReport userId={user.id} />
             </TabsContent>
 
             <TabsContent value="profile">

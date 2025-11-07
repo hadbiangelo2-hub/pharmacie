@@ -8,7 +8,6 @@ const DEFAULT_EMPLOYEES = [
   { name: "Ahmed Ouffa", role: "full_time", salary: 29980 },
   { name: "Siham", role: "full_time", salary: 29980 },
   { name: "Ilham", role: "full_time", salary: 29980 },
-  { name: "Avance Djamel", role: "full_time", salary: 29980 },
 ]
 
 export async function initializeEmployees() {

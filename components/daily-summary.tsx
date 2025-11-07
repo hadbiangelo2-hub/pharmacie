@@ -22,23 +22,31 @@ interface DailyEntry {
 export default function DailySummary({ userId }: { userId: string }) {
   const [entries, setEntries] = useState<DailyEntry[]>([])
   const [loading, setLoading] = useState(true)
-  const [selectedMonth, setSelectedMonth] = useState(new Date().toISOString().split("-").slice(0, 2).join("-"))
+  const [selectedYear, setSelectedYear] = useState(new Date().getFullYear())
+  const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth() + 1)
   const { refreshTrigger } = useRefresh()
 
-  const fetchEntries = async (userIdParam: string, monthParam: string) => {
-    console.log("[v0] Fetching entries for user", userIdParam, "month", monthParam)
+  const fetchEntries = async (userIdParam: string, year: number, month: number) => {
+    console.log("[v0] Fetching entries for user", userIdParam, "year", year, "month", month)
     try {
       const supabase = createClient()
 
-      const [year, month] = monthParam.split("-").map(Number)
-      const nextMonth = month === 12 ? `${year + 1}-01` : `${year}-${String(month + 1).padStart(2, "0")}`
+      const monthStr = String(month).padStart(2, "0")
+      const startDate = `${year}-${monthStr}-09`
+
+      let endDate: string
+      if (month === 12) {
+        endDate = `${year + 1}-01-09`
+      } else {
+        endDate = `${year}-${String(month + 1).padStart(2, "0")}-09`
+      }
 
       const { data, error } = await supabase
         .from("daily_transactions")
         .select("*")
         .eq("user_id", userIdParam)
-        .gte("entry_date", `${monthParam}-01`)
-        .lt("entry_date", `${nextMonth}-01`)
+        .gte("entry_date", startDate)
+        .lt("entry_date", endDate)
         .order("entry_date", { ascending: false })
 
       if (error) {
@@ -49,7 +57,6 @@ export default function DailySummary({ userId }: { userId: string }) {
       }
 
       console.log("[v0] Fetched entries count:", data?.length || 0)
-      console.log("[v0] First entry sample:", data?.[0])
 
       setEntries(data || [])
       setLoading(false)
@@ -62,16 +69,16 @@ export default function DailySummary({ userId }: { userId: string }) {
 
   useEffect(() => {
     if (userId) {
-      fetchEntries(userId, selectedMonth)
+      fetchEntries(userId, selectedYear, selectedMonth)
     }
-  }, [userId, selectedMonth])
+  }, [userId, selectedYear, selectedMonth])
 
   useEffect(() => {
     if (userId) {
       console.log("[v0] Refresh triggered, refetching entries")
-      fetchEntries(userId, selectedMonth)
+      fetchEntries(userId, selectedYear, selectedMonth)
     }
-  }, [refreshTrigger, userId, selectedMonth])
+  }, [refreshTrigger, userId, selectedYear, selectedMonth])
 
   if (loading) return <div>Chargement...</div>
 
@@ -118,7 +125,40 @@ export default function DailySummary({ userId }: { userId: string }) {
       <Card>
         <CardHeader>
           <CardTitle>Détail journalier</CardTitle>
-          <CardDescription>Entrées quotidiennes pour {selectedMonth}</CardDescription>
+          <CardDescription>Entrées quotidiennes</CardDescription>
+          <div className="flex gap-4 mt-4">
+            <div className="flex gap-2">
+              <label className="text-sm font-medium">Année:</label>
+              <select
+                value={selectedYear}
+                onChange={(e) => setSelectedYear(Number.parseInt(e.target.value))}
+                className="border rounded px-2 py-1 text-sm"
+              >
+                {[new Date().getFullYear() - 2, new Date().getFullYear() - 1, new Date().getFullYear()].map((year) => (
+                  <option key={year} value={year}>
+                    {year}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="flex gap-2">
+              <label className="text-sm font-medium">Mois:</label>
+              <select
+                value={selectedMonth}
+                onChange={(e) => setSelectedMonth(Number.parseInt(e.target.value))}
+                className="border rounded px-2 py-1 text-sm"
+              >
+                {Array.from({ length: 12 }, (_, i) => i + 1).map((month) => {
+                  const monthName = new Date(selectedYear, month - 1).toLocaleDateString("fr-FR", { month: "long" })
+                  return (
+                    <option key={month} value={month}>
+                      {monthName}
+                    </option>
+                  )
+                })}
+              </select>
+            </div>
+          </div>
         </CardHeader>
         <CardContent>
           <div className="w-full overflow-x-auto">

@@ -13,10 +13,10 @@ import { useRouter } from "next/navigation"
 import { useRefresh } from "@/lib/refresh-context"
 
 interface Advance {
-  employee_id: string
+  employee_id: string | null
   employee_name: string
   amount: string
-  type: "doctor_partner" | "staff"
+  type: "doctor_partner" | "staff" | "owner_djamel" | "owner_hadj"
 }
 
 interface Employee {
@@ -70,11 +70,22 @@ export default function DailyEntryForm({ userId }: { userId: string }) {
   }
 
   const addAdvance = () => {
-    if (newAdvance.employee_id && newAdvance.amount) {
-      const selectedEmployee = employees.find((e) => e.id === newAdvance.employee_id)
+    if ((newAdvance.type.startsWith("owner") || newAdvance.employee_id) && newAdvance.amount) {
+      const selectedEmployee = newAdvance.type.startsWith("owner")
+        ? null
+        : employees.find((e) => e.id === newAdvance.employee_id)
+
+      const advanceName =
+        newAdvance.type === "owner_djamel"
+          ? "Avance Djamel"
+          : newAdvance.type === "owner_hadj"
+            ? "Avance Hadj"
+            : selectedEmployee?.name || ""
+
       const advance: Advance = {
         ...newAdvance,
-        employee_name: selectedEmployee?.name || "",
+        employee_id: newAdvance.type.startsWith("owner") ? null : newAdvance.employee_id,
+        employee_name: advanceName,
       }
       setAdvances([...advances, advance])
       setNewAdvance({ employee_id: "", employee_name: "", amount: "", type: "staff" })
@@ -121,7 +132,7 @@ export default function DailyEntryForm({ userId }: { userId: string }) {
         .from("daily_transactions")
         .insert({
           user_id: userId,
-          entry_date: entryDate, // Send as YYYY-MM-DD string, Supabase will parse it
+          entry_date: entryDate,
           recette: Number.parseFloat(formData.recette) || 0,
           monnaie: Number.parseFloat(formData.monnaie) || 0,
           doctor2_consultations_count: Number.parseInt(formData.doctor2_consultations) || 0,
@@ -138,18 +149,30 @@ export default function DailyEntryForm({ userId }: { userId: string }) {
       if (transError) throw transError
 
       for (const advance of advances) {
-        const { error: advError } = await supabase.from("advances").insert({
+        const advanceData = {
           user_id: userId,
-          employee_id: advance.employee_id,
-          advance_date: entryDate, // Send as YYYY-MM-DD string, Supabase will parse it
+          advance_date: entryDate,
           amount: Number.parseFloat(advance.amount),
-          advance_type: advance.type,
-          description: `Avance pour ${advance.employee_name}`,
-        })
-        if (advError) throw advError
+          description: `${advance.employee_name}`,
+        }
+
+        if (advance.type.startsWith("owner")) {
+          const { error: advError } = await supabase.from("advances").insert({
+            ...advanceData,
+            employee_id: null,
+            advance_type: advance.type,
+          })
+          if (advError) throw advError
+        } else {
+          const { error: advError } = await supabase.from("advances").insert({
+            ...advanceData,
+            employee_id: advance.employee_id,
+            advance_type: advance.type,
+          })
+          if (advError) throw advError
+        }
       }
 
-      // Reset form
       setFormData({
         recette: "",
         monnaie: "",
@@ -328,31 +351,35 @@ export default function DailyEntryForm({ userId }: { userId: string }) {
                       onChange={(e) =>
                         setNewAdvance((prev) => ({
                           ...prev,
-                          type: e.target.value as "doctor_partner" | "staff",
+                          type: e.target.value as "doctor_partner" | "staff" | "owner_djamel" | "owner_hadj",
                         }))
                       }
                       className="w-full px-3 py-2 border border-input rounded-md text-sm"
                     >
                       <option value="staff">Personnel/Employé</option>
                       <option value="doctor_partner">Médecin Associé</option>
+                      <option value="owner_djamel">Avance Djamel (Propriétaire)</option>
+                      <option value="owner_hadj">Avance Hadj (Propriétaire)</option>
                     </select>
                   </div>
-                  <div>
-                    <Label htmlFor="employee_select">Sélectionner l'employé</Label>
-                    <select
-                      id="employee_select"
-                      value={newAdvance.employee_id}
-                      onChange={(e) => setNewAdvance((prev) => ({ ...prev, employee_id: e.target.value }))}
-                      className="w-full px-3 py-2 border border-input rounded-md text-sm"
-                    >
-                      <option value="">-- Choisir un employé --</option>
-                      {employees.map((emp) => (
-                        <option key={emp.id} value={emp.id}>
-                          {emp.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+                  {!newAdvance.type.startsWith("owner") && (
+                    <div>
+                      <Label htmlFor="employee_select">Sélectionner l'employé</Label>
+                      <select
+                        id="employee_select"
+                        value={newAdvance.employee_id ?? ""}
+                        onChange={(e) => setNewAdvance((prev) => ({ ...prev, employee_id: e.target.value }))}
+                        className="w-full px-3 py-2 border border-input rounded-md text-sm"
+                      >
+                        <option value="">-- Choisir un employé --</option>
+                        {employees.map((emp) => (
+                          <option key={emp.id} value={emp.id}>
+                            {emp.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
                   <div>
                     <Label htmlFor="advance_amount">Montant</Label>
                     <div className="flex gap-2">

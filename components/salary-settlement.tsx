@@ -41,11 +41,15 @@ export default function SalarySettlement({ userId }: { userId: string }) {
     const { data: empData } = await supabase.from("employees").select("*").eq("user_id", userId)
     setEmployees(empData || [])
 
-    // Fetch settlements for the selected month
     const [year, monthNum] = selectedMonth.split("-").map(Number)
-    const nextMonth = new Date(year, monthNum, 1) // monthNum is 0-indexed, so this goes to next month
-    const endDate = nextMonth.toISOString().split("T")[0]
-    const startDate = `${selectedMonth}-01`
+    const startDate = `${selectedMonth}-09`
+
+    let endDate: string
+    if (monthNum === 12) {
+      endDate = `${year + 1}-01-09`
+    } else {
+      endDate = `${year}-${String(monthNum + 1).padStart(2, "0")}-09`
+    }
 
     const { data: settlData } = await supabase
       .from("salary_settlements")
@@ -76,11 +80,16 @@ export default function SalarySettlement({ userId }: { userId: string }) {
 
   const calculateAdvancesForEmployee = async (employeeId: string, month: string) => {
     const supabase = createClient()
-    const startDate = `${month}-01`
 
     const [year, monthNum] = month.split("-").map(Number)
-    const nextMonth = new Date(year, monthNum, 1) // monthNum is 0-indexed, so this goes to next month
-    const endDate = nextMonth.toISOString().split("T")[0]
+    const startDate = `${month}-09`
+
+    let endDate: string
+    if (monthNum === 12) {
+      endDate = `${year + 1}-01-09`
+    } else {
+      endDate = `${year}-${String(monthNum + 1).padStart(2, "0")}-09`
+    }
 
     const { data: advances, error } = await supabase
       .from("advances")
